@@ -166,7 +166,7 @@ const money=(d,f,i,s)=>`<input data-d="${i}" ${s!==undefined?`data-s="${s}" `:""
 
 function render(){
   $("#days").innerHTML=S.days.map((d,i)=>`<article class="day${i===open?" open":""}">
-  <div class="dh" data-tog="${i}" tabindex="0"><span class="n">${i+1}</span><div class="t"><b id="t${i}"></b><small id="s${i}"></small></div><span class="chev">⌄</span></div>
+  <div class="dh" data-tog="${i}" tabindex="0"><span class="n" id="n${i}">${i+1}</span><div class="t"><b id="t${i}"></b><small id="s${i}"></small></div><span class="chev">⌄</span></div>
   <div class="db">
    <div class="grid">
     <label>Data<input type="date" data-d="${i}" data-f="date" value="${d.date}"></label>
@@ -211,6 +211,10 @@ function update(){
     else if(nu){info.set(nu.s,{l:Math.max(0,nu.pos-cur)/kml,warn:nu.pos-cur>aut+.5});cur=Math.max(cur,nu.pos);ui++}
     else break}
   const AUTO=30;
+  const tm=S.days.map(d=>d.date?new Date(d.date+"T12:00:00").getTime():NaN).filter(x=>!isNaN(x));
+  const t0=tm.length?Math.min(...tm):NaN,t1=tm.length?Math.max(...tm):NaN;
+  const dn=i=>{const x=S.days[i].date?new Date(S.days[i].date+"T12:00:00").getTime():NaN;return isNaN(x)||isNaN(t0)?i+1:Math.round((x-t0)/864e5)+1};
+  const nDias=isNaN(t0)?S.days.length:Math.round((t1-t0)/864e5)+1;
   autos.forEach(a=>{a.i=0;S.days.forEach((d,k)=>{if(a.pos>starts[k])a.i=k});a.kmIn=a.pos-starts[a.i]});
   const pin=(d,eta)=>`<div class="ei"><span class="ic">${PIN}</span><small>${new Date(d.date+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"short"})}</small><small>às ${clock(eta)}</small></div>`;
   const card=(cls,title,av,b,sub)=>`<div class="yc ${cls}"><div class="yt"><b>${title}</b><span class="ar">↗</span></div><div class="yb"><span class="av">${av}</span><div><b>${b}</b><small>${sub}</small></div></div></div>`;
@@ -221,12 +225,12 @@ function update(){
     const before=k=>d.stops.reduce((a,x)=>a+((+x.km||0)<k?(+x.min||0):0),0)+AUTO*au.filter(a=>a.kmIn<k).length;
     T.lE+=km/c.kmlE;T.lG+=km/c.kmlG;
     d.stops.forEach(s=>{const sk=+s.km||0,eta=dep+(km?sk/km*dr:0)+before(sk),f=info.get(s);
-      ev.push({pos:starts[i]+sk,html:`<div class="ev">${pin(d,eta)}${card("",esc(s.name||s.type),esc((s.type||"O")[0]),esc(s.type)+(f?` · ~${num(f.l,0)} l · ${brl(f.l*price)}`:""),`Dia ${i+1} · km ${num(sk,0)} · ${fmtD(+s.min||0)}${f&&f.warn?" · acima da autonomia":""}`)}</div>`})});
+      ev.push({pos:starts[i]+sk,html:`<div class="ev">${pin(d,eta)}${card("",esc(s.name||s.type),esc((s.type||"O")[0]),esc(s.type)+(f?` · ~${num(f.l,0)} l · ${brl(f.l*price)}`:""),`Dia ${dn(i)} · km ${num(sk,0)} · ${fmtD(+s.min||0)}${f&&f.warn?" · acima da autonomia":""}`)}</div>`})});
     au.forEach(a=>{const eta=dep+(km?a.kmIn/km*dr:0)+before(a.kmIn);
-      ev.push({pos:a.pos,html:`<div class="ev">${pin(d,eta)}${card("pc","Abastecer",i+1,`~${num(a.l,0)} l · ${brl(a.l*price)}`,`km ${num(a.kmIn,0)} do trecho · ${num(a.pos,0)} km acumulados · ${fmtD(AUTO)}`)}</div>`})});
+      ev.push({pos:a.pos,html:`<div class="ev">${pin(d,eta)}${card("pc","Abastecer",dn(i),`~${num(a.l,0)} l · ${brl(a.l*price)}`,`km ${num(a.kmIn,0)} do trecho · ${num(a.pos,0)} km acumulados · ${fmtD(AUTO)}`)}</div>`})});
     $("#t"+i).textContent=`${d.origin||"Origem"} → ${d.dest||"Destino"}`;
     $("#s"+i).textContent=`${shortD(d.date)} · ${num(km,0)} km · ${d.dep} → ${clock(arr)}${d.hval?" · "+brl(+d.hval):""}`;
-    $("#ar"+i).value=clock(arr);
+    $("#ar"+i).value=clock(arr);$("#n"+i).textContent=dn(i);
     T.km+=km;T.min+=dr+sm;T.toll+=+d.toll||0;
     if(d.hpay==="depois")T.later+=+d.hval||0;else T.now+=+d.hval||0;
   });
@@ -235,7 +239,7 @@ function update(){
   const iv=Math.floor(all),cs=String(Math.round((all-iv)*100)).padStart(2,"0");
   $("#big").innerHTML=`<small>R$</small>${iv.toLocaleString("pt-BR")}<em>,${cs}</em>`;
   const m=(b,s)=>`<div><b>${b}</b><span>${s}</span></div>`;
-  $("#meta").innerHTML=m(num(T.km,0)+" km","Distância")+m(hm(T.min),"Tempo total")+m(S.days.length,"Dias")+m(autos.length+U.length,"Abastecimentos");
+  $("#meta").innerHTML=m(num(T.km,0)+" km","Distância")+m(hm(T.min),"Tempo total")+m(nDias,"Dias")+m(autos.length+U.length,"Abastecimentos");
   const w=v=>`flex:${Math.max(v,all*.12)} 1 0`;
   $("#bars").innerHTML=`<div class="pill g" style="${w(fuel)}"><span>Combustível (${c.fuel})</span><b>${brl(fuel)}</b></div>
   <div class="pill y" style="${w(T.toll)}"><span>Pedágios</span><b>${brl(T.toll)}</b></div>
